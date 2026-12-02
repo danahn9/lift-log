@@ -67,6 +67,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .set label{display:block;color:var(--muted);font-size:12px;font-weight:800;margin:4px 0}
 .set button{width:100%;height:46px;font-size:24px;font-weight:800;color:var(--accent);border-radius:12px}
 .set button:active,.weight .step:active{background:var(--accent-soft)}
+.sw{display:flex;align-items:center;gap:2px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.set .sw button{width:30px;height:38px;font-size:12px;border-radius:10px}
+.set .sw input{width:100%;min-width:0;font:800 16px var(--font);color:var(--accent);text-align:center;background:transparent;border:0;padding:0;-moz-appearance:textfield}
 .set input{width:100%;text-align:center;font:800 30px var(--font);color:var(--ink);background:transparent;border:0;padding:2px 0;-moz-appearance:textfield}
 input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .finish{margin:18px 16px 0}
@@ -102,7 +105,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 <div class="note" id="focus"></div>
 <div class="cards" id="cards"></div>
 <div class="finish"><button id="finishBtn">Finish workout</button></div>
-<div class="note" style="text-align:center;margin-top:12px">Lift Log version 3</div>
+<div class="note" style="text-align:center;margin-top:12px">Lift Log version 4</div>
 
 <div class="bar"><div>
   <div><span class="l">REST</span><span class="t" id="rest">0:00</span></div>
@@ -137,6 +140,9 @@ var SKEY = "liftlog-last-v1";
 function loadLast(){ try{ var r=localStorage.getItem(SKEY); if(r) STORE=JSON.parse(r)||{}; }catch(e){} }
 function saveLast(){ try{ localStorage.setItem(SKEY, JSON.stringify(STORE)); }catch(e){} }
 function getLast(n){ return STORE[n] || LAST[n]; }
+function allSame(a){ for(var i=1;i<a.length;i++){ if(a[i]!==a[0]) return false; } return true; }
+function lastStr(l){ var n=l.reps.length; if(l.ws && !allSame(l.ws.slice(0,n))){ return l.reps.map(function(x,i){ return l.ws[i]+"\u00d7"+x; }).join(", "); } return l.w+" lb, "+l.reps.join("/"); }
+function maxW(a){ var m=0; a.forEach(function(x){ if(x>m) m=x; }); return m; }
 var WEEKS = [
  ["Dec 2–8",2,"Re-entry: light weights, 3 reps left in the tank"],
  ["Dec 9–15",3,"Same movements, add reps"],
@@ -174,10 +180,11 @@ function fmtDate(d){ return d.toLocaleDateString("en-US",{month:"short",day:"num
 
 function rec(name, ex, nSets){
   var r = S.data[name];
+  if(r && !r.ws){ r.ws=[r.w,r.w,r.w]; }
   if(!r){
     var l = getLast(name);
-    r = {w: l ? l.w : 0, reps: [], done:false};
-    for(var i=0;i<3;i++) r.reps.push(l && l.reps[i]!=null ? l.reps[i] : ex[2]);
+    r = {w: l ? l.w : 0, ws: [], reps: [], done:false};
+    for(var i=0;i<3;i++){ r.reps.push(l && l.reps[i]!=null ? l.reps[i] : ex[2]); r.ws.push(l ? (l.ws && l.ws[i]!=null ? l.ws[i] : l.w) : 0); }
     S.data[name]=r;
   }
   return r;
@@ -217,18 +224,25 @@ function render(){
       '<div class="weight"><button class="step" data-d="-5">−5</button><button class="step" data-d="-2.5">−2.5</button><div class="val"><input inputmode="decimal" type="number" step="any" data-w="1"><span class="unit">lb per hand / total</span></div><button class="step" data-d="2.5">+2.5</button><button class="step" data-d="5">+5</button></div>'+
       '<div class="sets" style="--n:'+n+'"></div>';
     c.querySelector(".name").innerHTML=ex[0]+(ex[5]?'<span class="tag">ANCHOR</span>':"");
-    c.querySelector(".meta").textContent="Target "+target+(last?"  ·  Last "+last.w+" lb, "+last.reps.join("/"):"  ·  First time");
+    c.querySelector(".meta").textContent="Target "+target+(last?"  ·  Last "+lastStr(last):"  ·  First time");
     var wi=c.querySelector("input[data-w]"); wi.value=r.w||"";
     wi.placeholder="0";
-    wi.oninput=function(){ r.w=parseFloat(wi.value)||0; save(); };
+    var wInputs=[];
+    function setAll(v){ r.w=v; for(var k=0;k<3;k++) r.ws[k]=v; wi.value=v||""; wInputs.forEach(function(x){ x.value=v||""; }); save(); }
+    wi.oninput=function(){ setAll(parseFloat(wi.value)||0); };
     c.querySelectorAll(".step").forEach(function(b){
-      b.onclick=function(){ r.w=Math.max(0,Math.round(((r.w||0)+parseFloat(b.dataset.d))*10)/10); wi.value=r.w||""; save(); };
+      b.onclick=function(){ setAll(Math.max(0,Math.round(((r.w||0)+parseFloat(b.dataset.d))*10)/10)); };
     });
     var sets=c.querySelector(".sets");
     for(var i=0;i<n;i++){ (function(i){
       var d=document.createElement("div"); d.className="set";
-      d.innerHTML='<label>SET '+(i+1)+'</label><button aria-label="More reps">+</button><input inputmode="numeric" type="number"><button aria-label="Fewer reps">−</button>';
-      var bs=d.querySelectorAll("button"), inp=d.querySelector("input");
+      d.innerHTML='<label>SET '+(i+1)+'</label><button aria-label="More reps">+</button><input inputmode="numeric" type="number"><button aria-label="Fewer reps">−</button><div class="sw"><button aria-label="Lighter">−5</button><input inputmode="decimal" type="number" step="any" aria-label="Weight for this set"><button aria-label="Heavier">+5</button></div>';
+      var bs=d.querySelectorAll(".set > button"), inp=d.querySelector(".set > input"), wb=d.querySelectorAll(".sw button"), wsi=d.querySelector(".sw input");
+      wsi.value=r.ws[i]||""; wInputs.push(wsi);
+      function upd(v){ r.ws[i]=v; r.w=maxW(r.ws.slice(0,n)); wsi.value=v||""; wi.value=r.w||""; save(); }
+      wsi.oninput=function(){ upd(parseFloat(wsi.value)||0); };
+      wb[0].onclick=function(){ upd(Math.max(0,(r.ws[i]||0)-5)); };
+      wb[1].onclick=function(){ upd((r.ws[i]||0)+5); };
       inp.value=r.reps[i];
       inp.oninput=function(){ r.reps[i]=parseInt(inp.value,10)||0; save(); };
       bs[0].onclick=function(){ r.reps[i]=(r.reps[i]||0)+1; inp.value=r.reps[i]; save(); restReset(); };
@@ -250,15 +264,20 @@ function summary(){
     var r=S.data[ex[0]]; if(!r) return;
     var n=setsFor(ex);
     if(!r.done && !r.w) return;
-    lines.push(ex[0]+": "+(r.w||0)+" lb x "+r.reps.slice(0,n).join("/")+(r.done?"":" (not finished)"));
+    var wsn=(r.ws||[r.w,r.w,r.w]).slice(0,n);
+    lines.push(ex[0]+": "+(allSame(wsn)?(wsn[0]||0)+" lb x "+r.reps.slice(0,n).join("/"):wsn.map(function(x,i){return x+" lb x "+r.reps[i];}).join(", "))+(r.done?"":" (not finished)"));
   });
   return lines.join("\n");
 }
 $("finishBtn").onclick=function(){
-  PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(r && r.done && r.w){ STORE[ex[0]]={w:r.w,reps:r.reps.slice(0,setsFor(ex))}; } });
+  PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(r && r.done && r.w){ STORE[ex[0]]={w:r.w,ws:(r.ws||[r.w,r.w,r.w]).slice(0,setsFor(ex)),reps:r.reps.slice(0,setsFor(ex))}; } });
   saveLast();
   var payload={id:String(Date.now()),token:SYNC_TOKEN,date:new Date().getFullYear()+"-"+("0"+(new Date().getMonth()+1)).slice(-2)+"-"+("0"+new Date().getDate()).slice(-2),gym:S.gym==="B"?"Building":"YMCA",workout:S.wo,week:S.week,exercises:[]};
-  PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(r && r.w && (r.done||r.reps.some(function(x){return x>0;}))) payload.exercises.push({name:ex[0],anchor:ex[5]?"Anchor":"",w:r.w,reps:r.reps.slice(0,setsFor(ex))}); });
+  PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(!(r && r.w && (r.done||r.reps.some(function(x){return x>0;})))) return;
+    var n=setsFor(ex), wsn=(r.ws||[r.w,r.w,r.w]).slice(0,n), groups=[];
+    for(var k=0;k<n;k++){ var g=groups[groups.length-1]; if(g && g.w===wsn[k]) g.reps.push(r.reps[k]); else groups.push({w:wsn[k],reps:[r.reps[k]]}); }
+    groups.forEach(function(g){ if(g.w) payload.exercises.push({name:ex[0],anchor:ex[5]?"Anchor":"",w:g.w,reps:g.reps}); });
+  });
   if(SYNC_URL && payload.exercises.length){ var q=getQ(); q.push(payload); setQ(q); flush(); } $("sum").value=summary(); $("ok").textContent=""; $("sheet").className="sheet open"; };
 $("closeBtn").onclick=function(){ $("sheet").className="sheet"; };
 $("copyBtn").onclick=function(){
