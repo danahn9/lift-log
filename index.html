@@ -57,10 +57,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .meta{color:var(--muted);font-size:13px;font-weight:700;margin-top:4px}
 .chk{flex:none;width:44px;height:44px;border-radius:50%;border:2.5px solid var(--line);display:grid;place-items:center;font-size:22px;font-weight:800;color:transparent}
 .card.done .chk{background:var(--done);border-color:var(--done);color:#fff}
-.weight{display:flex;align-items:center;justify-content:space-between;margin:14px 0 12px;background:var(--bg);border-radius:16px;padding:6px}
-.weight .step{width:64px;height:56px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:28px;font-weight:800;color:var(--accent)}
+.weight{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:14px 0 12px;background:var(--bg);border-radius:16px;padding:6px}
+.weight .step{flex:none;width:52px;height:56px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:16px;font-weight:800;color:var(--accent)}
 .weight .val{text-align:center}
-.weight input{width:96px;text-align:center;font:800 34px var(--font);color:var(--ink);background:transparent;border:0;padding:0;-moz-appearance:textfield}
+.weight input{width:84px;text-align:center;font:800 34px var(--font);color:var(--ink);background:transparent;border:0;padding:0;-moz-appearance:textfield}
 .weight .unit{display:block;color:var(--muted);font-weight:700;font-size:12px;margin-top:-2px}
 .sets{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:10px}
 .set{background:var(--bg);border-radius:16px;padding:6px 4px;text-align:center}
@@ -213,7 +213,7 @@ function render(){
     var c=document.createElement("div"); c.className="card"+(r.done?" done":"");
     var target=n+" × "+(ex[2]===ex[3]?ex[2]:ex[2]+"–"+ex[3])+(ex[4]?" each side":"");
     c.innerHTML='<div class="head"><div><div class="name"></div><div class="meta"></div></div><button class="chk" aria-label="Mark done">✓</button></div>'+
-      '<div class="weight"><button class="step" data-a="w-">−</button><div class="val"><input inputmode="decimal" type="number" step="any" data-w="1"><span class="unit">lb per hand / total</span></div><button class="step" data-a="w+">+</button></div>'+
+      '<div class="weight"><button class="step" data-d="-5">−5</button><button class="step" data-d="-2.5">−2.5</button><div class="val"><input inputmode="decimal" type="number" step="any" data-w="1"><span class="unit">lb per hand / total</span></div><button class="step" data-d="2.5">+2.5</button><button class="step" data-d="5">+5</button></div>'+
       '<div class="sets" style="--n:'+n+'"></div>';
     c.querySelector(".name").innerHTML=ex[0]+(ex[5]?'<span class="tag">ANCHOR</span>':"");
     c.querySelector(".meta").textContent="Target "+target+(last?"  ·  Last "+last.w+" lb, "+last.reps.join("/"):"  ·  First time");
@@ -221,7 +221,7 @@ function render(){
     wi.placeholder="0";
     wi.oninput=function(){ r.w=parseFloat(wi.value)||0; save(); };
     c.querySelectorAll(".step").forEach(function(b){
-      b.onclick=function(){ r.w=Math.max(0,(r.w||0)+(b.dataset.a==="w+"?5:-5)); wi.value=r.w||""; save(); };
+      b.onclick=function(){ r.w=Math.max(0,Math.round(((r.w||0)+parseFloat(b.dataset.d))*10)/10); wi.value=r.w||""; save(); };
     });
     var sets=c.querySelector(".sets");
     for(var i=0;i<n;i++){ (function(i){
