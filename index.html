@@ -113,7 +113,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 <div class="note" id="focus"></div>
 <div class="cards" id="cards"></div>
 <div class="finish"><button id="finishBtn">Finish workout</button></div>
-<div class="note" style="text-align:center;margin-top:12px">Lift Log version 10</div>
+<div class="note" style="text-align:center;margin-top:12px">Lift Log version 11</div>
 
 <div class="sheet" id="sheet"><div>
   <h2>Workout summary</h2>
@@ -139,6 +139,12 @@ function flush(){
 window.addEventListener("online",flush);
 var LAST = {};
 var STORE = {};
+var HKEY = "liftlog-hist-v1";
+var HIST = [];
+function loadHist(){ try{ HIST=JSON.parse(localStorage.getItem(HKEY)||"[]")||[]; }catch(e){ HIST=[]; } }
+function saveHist(){ try{ localStorage.setItem(HKEY, JSON.stringify(HIST.slice(-60))); }catch(e){} }
+function isoToday(){ var n=new Date(); return n.getFullYear()+"-"+("0"+(n.getMonth()+1)).slice(-2)+"-"+("0"+n.getDate()).slice(-2); }
+function isoLabel(d){ var p=d.split("-"); return fmtDate(new Date(+p[0],+p[1]-1,+p[2])); }
 var SKEY = "liftlog-last-v1";
 function loadLast(){ try{ var r=localStorage.getItem(SKEY); if(r) STORE=JSON.parse(r)||{}; }catch(e){} }
 function saveLast(){ try{ localStorage.setItem(SKEY, JSON.stringify(STORE)); }catch(e){} }
@@ -227,12 +233,13 @@ function render(){
   });
   var w=$("woSeg"); w.innerHTML="";
   WOS.forEach(function(n){
-    var b=document.createElement("button"); b.textContent=n; if(S.wo===n) b.className="on";
+    var b=document.createElement("button"); var doneWk=HIST.some(function(h){ return h.wo===n && h.week===S.week; }); b.textContent=n+(doneWk?" \u2713":""); if(S.wo===n) b.className="on";
     b.onclick=function(){ S.wo=n; save(); render(); }; w.appendChild(b);
   });
   var wk=WEEKS[S.week-1];
   $("wLabel").innerHTML="Wk "+S.week+"<small>"+wk[0]+"</small>";
-  $("focus").textContent=wk[2];
+  var lastH=HIST.length?HIST[HIST.length-1]:null;
+  $("focus").textContent=wk[2]+(lastH?"  \u00b7  Last workout: "+lastH.wo+", "+isoLabel(lastH.d):"");
   var list=PLAN[S.gym][S.wo], box=$("cards"); box.innerHTML="";
   var doneN=0;
   list.forEach(function(ex){
@@ -294,6 +301,8 @@ $("finishBtn").onclick=function(){
   if(S.t0 && !S.t1){ S.t1=Date.now(); save(); }
   PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(r && r.done && r.w){ STORE[ex[0]]={w:r.w,ws:(r.ws||[r.w,r.w,r.w]).slice(0,setsFor(ex)),reps:r.reps.slice(0,setsFor(ex))}; } });
   saveLast();
+  (function(){ var any=false; PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(r && r.done) any=true; });
+    if(any){ var d=isoToday(); HIST=HIST.filter(function(h){ return !(h.d===d && h.wo===S.wo); }); HIST.push({d:d,wo:S.wo,gym:S.gym,week:S.week}); saveHist(); render(); } })();
   var payload={id:String(Date.now()),token:SYNC_TOKEN,date:new Date().getFullYear()+"-"+("0"+(new Date().getMonth()+1)).slice(-2)+"-"+("0"+new Date().getDate()).slice(-2),gym:S.gym==="B"?"Building":"YMCA",workout:S.wo,week:S.week,exercises:[]};
   PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(!(r && r.w && (r.done||r.reps.some(function(x){return x>0;})))) return;
     var n=setsFor(ex), wsn=(r.ws||[r.w,r.w,r.w]).slice(0,n), groups=[];
@@ -308,7 +317,7 @@ $("copyBtn").onclick=function(){
   try{ navigator.clipboard.writeText(t).then(function(){ $("ok").textContent="Copied. Paste it to Claude."; }, fallback); }catch(e){ fallback(); }
 };
 
-load(); loadLast(); flush();
+load(); loadLast(); loadHist(); flush();
 if(S.t0 && !S.t1 && Date.now()-S.t0>4*3600000){ S.t0=0; S.t1=0; }
 /* a new day starts a fresh session */
 function autoPick(){
