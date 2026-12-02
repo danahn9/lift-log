@@ -48,6 +48,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .week small{display:block;color:var(--muted);font-weight:600;font-size:12px}
 .chips{display:flex;gap:6px;margin-top:6px}
 .chip{flex:1;display:flex;justify-content:center;gap:6px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px 8px;font-size:12px;font-weight:700;color:var(--muted)}
+.chip small{font-size:12px;font-weight:700}
+.chip.ok{background:var(--done-soft);border-color:var(--done);color:var(--done)}
 .chip b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
 .prog{height:4px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
 .prog i{display:block;height:100%;width:0;background:var(--done);transition:width .25s}
@@ -104,13 +106,13 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
     <div class="week"><button id="wPrev" aria-label="Previous week">&minus;</button><div id="wLabel"></div><button id="wNext" aria-label="Next week">+</button></div>
   </div>
   <div class="seg four" id="woSeg" style="margin-top:6px"></div>
-  <div class="chips"><span class="chip">Workout <b id="wkT">–:––</b></span><button class="chip" id="restChip" aria-label="Restart rest timer">Rest <b id="rest">–:––</b></button></div>
+  <div class="chips"><span class="chip">Workout <b id="wkT">–:––</b></span><button class="chip" id="restChip" aria-label="Restart rest timer">Rest <b id="rest">–:––</b><small id="restT"></small></button></div>
   <div class="prog"><i id="progBar"></i></div>
 </div>
 <div class="note" id="focus"></div>
 <div class="cards" id="cards"></div>
 <div class="finish"><button id="finishBtn">Finish workout</button></div>
-<div class="note" style="text-align:center;margin-top:12px">Lift Log version 7</div>
+<div class="note" style="text-align:center;margin-top:12px">Lift Log version 8</div>
 
 <div class="sheet" id="sheet"><div>
   <h2>Workout summary</h2>
@@ -192,15 +194,25 @@ function rec(name, ex, nSets){
 function setsFor(ex){ var n = WEEKS[S.week-1][1]; return Math.min(ex[1], n); }
 
 /* ---- Rest timer ---- */
-var restStart = 0;
+var restStart = 0, restTarget = 0;
+function restFor(ex){
+  var n=ex[0].toLowerCase();
+  if(/curl|triceps|pushdown|face pull|calf|leg curl|leg extension|pull-through/.test(n)) return 60;
+  if(/row|lunge|step-up|lateral/.test(n)) return 90;
+  return 120;
+}
+function restLabel(sec){ return sec>=120?"2 min":sec>=90?"1\u00bd min":"1 min"; }
 function fmt(sec){ var h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), x=sec%60; return (h?h+":"+("0"+m).slice(-2):m)+":"+("0"+x).slice(-2); }
 function tick(){
   var now=Date.now();
   $("wkT").textContent = S.t0 ? fmt(Math.floor(((S.t1||now)-S.t0)/1000)) : "\u2013:\u2013\u2013";
-  $("rest").textContent = (restStart && !S.t1) ? fmt(Math.floor((now-restStart)/1000)) : "\u2013:\u2013\u2013";
+  var rs = (restStart && !S.t1) ? Math.floor((now-restStart)/1000) : -1;
+  $("rest").textContent = rs>=0 ? fmt(rs) : "\u2013:\u2013\u2013";
+  $("restT").textContent = (rs>=0 && restTarget) ? "/ "+fmt(restTarget) : "";
+  $("restChip").className = "chip" + (rs>=0 && restTarget && rs>=restTarget ? " ok" : "");
 }
 function touch(){ if(!S.t0 && !S.t1){ S.t0=Date.now(); save(); } }
-function restReset(){ touch(); restStart=Date.now(); tick(); }
+function restReset(ex){ touch(); if(ex&&ex.length) restTarget=restFor(ex); restStart=Date.now(); tick(); }
 setInterval(tick,500);
 
 /* ---- Render ---- */
@@ -230,7 +242,7 @@ function render(){
       '<div class="weight"><button class="step" data-d="-5">−5</button><button class="step" data-d="-2.5">−2.5</button><div class="val"><input inputmode="decimal" type="number" step="any" data-w="1"><span class="unit">lb</span></div><button class="step" data-d="2.5">+2.5</button><button class="step" data-d="5">+5</button></div>'+
       '<div class="sets" style="--n:'+n+'"></div>';
     c.querySelector(".name").innerHTML=ex[0]+(ex[5]?'<span class="tag">ANCHOR</span>':"");
-    c.querySelector(".meta").textContent="Target "+target+(last?"  ·  Last "+lastStr(last):"  ·  First time");
+    c.querySelector(".meta").textContent="Target "+target+(last?"  ·  Last "+lastStr(last):"  ·  First time")+"  ·  Rest "+restLabel(restFor(ex));
     var wi=c.querySelector("input[data-w]"); wi.value=r.w||"";
     wi.placeholder="0";
     var wInputs=[];
@@ -251,18 +263,18 @@ function render(){
       wb[1].onclick=function(){ upd((r.ws[i]||0)+5); };
       inp.value=r.reps[i];
       inp.oninput=function(){ r.reps[i]=parseInt(inp.value,10)||0; save(); };
-      bs[0].onclick=function(){ r.reps[i]=(r.reps[i]||0)+1; inp.value=r.reps[i]; save(); restReset(); };
-      bs[1].onclick=function(){ r.reps[i]=Math.max(0,(r.reps[i]||0)-1); inp.value=r.reps[i]; save(); restReset(); };
+      bs[0].onclick=function(){ r.reps[i]=(r.reps[i]||0)+1; inp.value=r.reps[i]; save(); restReset(ex); };
+      bs[1].onclick=function(){ r.reps[i]=Math.max(0,(r.reps[i]||0)-1); inp.value=r.reps[i]; save(); restReset(ex); };
       sets.appendChild(d);
     })(i); }
-    c.querySelector(".chk").onclick=function(){ r.done=!r.done; save(); if(r.done) restReset(); render(); };
+    c.querySelector(".chk").onclick=function(){ r.done=!r.done; save(); if(r.done) restReset(ex); render(); };
     box.appendChild(c);
   });
   $("progBar").style.width=(list.length?Math.round(doneN/list.length*100):0)+"%";
 }
 $("wPrev").onclick=function(){ if(S.week>1){S.week--; S.data={}; S.t0=0; S.t1=0; save(); render();} };
 $("wNext").onclick=function(){ if(S.week<12){S.week++; S.data={}; S.t0=0; S.t1=0; save(); render();} };
-$("restChip").onclick=restReset;
+$("restChip").onclick=function(){ restReset(); };
 
 function summary(){
   var lines=[fmtDate(new Date())+" | "+(S.gym==="B"?"Building gym":"YMCA")+" | "+S.wo+" | Week "+S.week+(S.t0&&S.t1?" | "+Math.round((S.t1-S.t0)/60000)+" min":"")];
