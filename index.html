@@ -29,7 +29,7 @@
   --accent:#27b8b8; --accent-ink:#06222a; --accent-soft:#16363f; --done:#4cc07f; --done-soft:#17362a; color-scheme:dark;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);}
-body{padding:0 0 calc(110px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;}
+body{padding:0 0 calc(24px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) 12px 6px;}
@@ -46,6 +46,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .week button{width:34px;height:34px;border-radius:10px;font-size:20px;font-weight:800;color:var(--accent)}
 .week div{text-align:center;font-weight:800;font-size:13px;line-height:1.1}
 .week small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+.chips{display:flex;gap:6px;margin-top:6px}
+.chip{flex:1;display:flex;justify-content:center;gap:6px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px 8px;font-size:12px;font-weight:700;color:var(--muted)}
+.chip b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
 .prog{height:4px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
 .prog i{display:block;height:100%;width:0;background:var(--done);transition:width .25s}
 .note{margin:4px 16px 8px;color:var(--muted);font-size:12px;font-weight:600}
@@ -101,17 +104,13 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
     <div class="week"><button id="wPrev" aria-label="Previous week">&minus;</button><div id="wLabel"></div><button id="wNext" aria-label="Next week">+</button></div>
   </div>
   <div class="seg four" id="woSeg" style="margin-top:6px"></div>
+  <div class="chips"><span class="chip">Workout <b id="wkT">–:––</b></span><button class="chip" id="restChip" aria-label="Restart rest timer">Rest <b id="rest">–:––</b></button></div>
   <div class="prog"><i id="progBar"></i></div>
 </div>
 <div class="note" id="focus"></div>
 <div class="cards" id="cards"></div>
 <div class="finish"><button id="finishBtn">Finish workout</button></div>
-<div class="note" style="text-align:center;margin-top:12px">Lift Log version 6</div>
-
-<div class="bar"><div>
-  <div><span class="l">REST</span><span class="t" id="rest">0:00</span></div>
-  <button id="restBtn">Restart</button>
-</div></div>
+<div class="note" style="text-align:center;margin-top:12px">Lift Log version 7</div>
 
 <div class="sheet" id="sheet"><div>
   <h2>Workout summary</h2>
@@ -172,7 +171,7 @@ var PLAN = {
 var WOS = ["Upper A","Lower A","Upper B","Lower B"];
 
 /* ---- State ---- */
-var S = {gym:"B", wo:"Upper A", week:1, data:{}, day:""};
+var S = {gym:"B", wo:"Upper A", week:1, data:{}, day:"", t0:0, t1:0};
 var KEY = "liftlog-v1";
 function load(){ try{ var r=localStorage.getItem(KEY); if(r){ var o=JSON.parse(r); if(o && o.data) S=o; } }catch(e){} }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
@@ -193,10 +192,16 @@ function rec(name, ex, nSets){
 function setsFor(ex){ var n = WEEKS[S.week-1][1]; return Math.min(ex[1], n); }
 
 /* ---- Rest timer ---- */
-var restStart = Date.now(), restTimer;
-function tick(){ var s=Math.floor((Date.now()-restStart)/1000); $("rest").textContent=Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
-function restReset(){ restStart=Date.now(); tick(); }
-restTimer=setInterval(tick,500);
+var restStart = 0;
+function fmt(sec){ var h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), x=sec%60; return (h?h+":"+("0"+m).slice(-2):m)+":"+("0"+x).slice(-2); }
+function tick(){
+  var now=Date.now();
+  $("wkT").textContent = S.t0 ? fmt(Math.floor(((S.t1||now)-S.t0)/1000)) : "\u2013:\u2013\u2013";
+  $("rest").textContent = (restStart && !S.t1) ? fmt(Math.floor((now-restStart)/1000)) : "\u2013:\u2013\u2013";
+}
+function touch(){ if(!S.t0 && !S.t1){ S.t0=Date.now(); save(); } }
+function restReset(){ touch(); restStart=Date.now(); tick(); }
+setInterval(tick,500);
 
 /* ---- Render ---- */
 function render(){
@@ -229,7 +234,7 @@ function render(){
     var wi=c.querySelector("input[data-w]"); wi.value=r.w||"";
     wi.placeholder="0";
     var wInputs=[];
-    function setAll(v){ r.w=v; for(var k=0;k<3;k++) r.ws[k]=v; wi.value=v||""; wInputs.forEach(function(x){ x.value=v||""; }); save(); }
+    function setAll(v){ touch(); r.w=v; for(var k=0;k<3;k++) r.ws[k]=v; wi.value=v||""; wInputs.forEach(function(x){ x.value=v||""; }); save(); }
     wi.oninput=function(){ setAll(parseFloat(wi.value)||0); };
     c.querySelectorAll(".step").forEach(function(b){
       b.onclick=function(){ setAll(Math.max(0,Math.round(((r.w||0)+parseFloat(b.dataset.d))*10)/10)); };
@@ -240,7 +245,7 @@ function render(){
       d.innerHTML='<label>SET '+(i+1)+'</label><button aria-label="More reps">+</button><input inputmode="numeric" type="number"><button aria-label="Fewer reps">−</button><div class="sw"><button aria-label="Lighter">−5</button><input inputmode="decimal" type="number" step="any" aria-label="Weight for this set"><button aria-label="Heavier">+5</button></div>';
       var bs=d.querySelectorAll(".set > button"), inp=d.querySelector(".set > input"), wb=d.querySelectorAll(".sw button"), wsi=d.querySelector(".sw input");
       wsi.value=r.ws[i]||""; wInputs.push(wsi);
-      function upd(v){ r.ws[i]=v; r.w=maxW(r.ws.slice(0,n)); wsi.value=v||""; wi.value=r.w||""; save(); }
+      function upd(v){ touch(); r.ws[i]=v; r.w=maxW(r.ws.slice(0,n)); wsi.value=v||""; wi.value=r.w||""; save(); }
       wsi.oninput=function(){ upd(parseFloat(wsi.value)||0); };
       wb[0].onclick=function(){ upd(Math.max(0,(r.ws[i]||0)-5)); };
       wb[1].onclick=function(){ upd((r.ws[i]||0)+5); };
@@ -255,12 +260,12 @@ function render(){
   });
   $("progBar").style.width=(list.length?Math.round(doneN/list.length*100):0)+"%";
 }
-$("wPrev").onclick=function(){ if(S.week>1){S.week--; S.data={}; save(); render();} };
-$("wNext").onclick=function(){ if(S.week<12){S.week++; S.data={}; save(); render();} };
-$("restBtn").onclick=restReset;
+$("wPrev").onclick=function(){ if(S.week>1){S.week--; S.data={}; S.t0=0; S.t1=0; save(); render();} };
+$("wNext").onclick=function(){ if(S.week<12){S.week++; S.data={}; S.t0=0; S.t1=0; save(); render();} };
+$("restChip").onclick=restReset;
 
 function summary(){
-  var lines=[fmtDate(new Date())+" | "+(S.gym==="B"?"Building gym":"YMCA")+" | "+S.wo+" | Week "+S.week];
+  var lines=[fmtDate(new Date())+" | "+(S.gym==="B"?"Building gym":"YMCA")+" | "+S.wo+" | Week "+S.week+(S.t0&&S.t1?" | "+Math.round((S.t1-S.t0)/60000)+" min":"")];
   PLAN[S.gym][S.wo].forEach(function(ex){
     var r=S.data[ex[0]]; if(!r) return;
     var n=setsFor(ex);
@@ -271,6 +276,7 @@ function summary(){
   return lines.join("\n");
 }
 $("finishBtn").onclick=function(){
+  if(S.t0 && !S.t1){ S.t1=Date.now(); save(); }
   PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(r && r.done && r.w){ STORE[ex[0]]={w:r.w,ws:(r.ws||[r.w,r.w,r.w]).slice(0,setsFor(ex)),reps:r.reps.slice(0,setsFor(ex))}; } });
   saveLast();
   var payload={id:String(Date.now()),token:SYNC_TOKEN,date:new Date().getFullYear()+"-"+("0"+(new Date().getMonth()+1)).slice(-2)+"-"+("0"+new Date().getDate()).slice(-2),gym:S.gym==="B"?"Building":"YMCA",workout:S.wo,week:S.week,exercises:[]};
@@ -299,7 +305,7 @@ function autoPick(){
   S.week=wk; S.wo=wo;
 }
 var td=new Date().toDateString();
-if(S.day!==td){ S.data={}; S.day=td; autoPick(); save(); }
+if(S.day!==td){ S.data={}; S.t0=0; S.t1=0; S.day=td; autoPick(); save(); }
 render();
 if("serviceWorker" in navigator){ window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
 </script>
