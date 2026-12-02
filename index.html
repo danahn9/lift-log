@@ -110,7 +110,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 
 <div class="sheet" id="sheet"><div>
   <h2>Workout summary</h2>
-  <p>Copy this and send it to Claude. It logs the session and sets your next targets.</p>
+  <p>Saved to your sheet automatically when you have signal. If it ever fails, copy this and send it to Claude.</p>
   <textarea id="sum" readonly></textarea>
   <div class="ok" id="ok"></div>
   <div class="btns"><button id="closeBtn">Back</button><button class="p" id="copyBtn">Copy</button></div>
@@ -118,6 +118,18 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 
 <script>
 /* ---- Data: Claude updates LAST after each logged session ---- */
+var SYNC_URL = "";
+var SYNC_TOKEN = "ll-7Kq2xVd9Pm4Tz";
+var QKEY = "liftlog-queue-v1";
+function getQ(){ try{ return JSON.parse(localStorage.getItem(QKEY)||"[]"); }catch(e){ return []; } }
+function setQ(q){ try{ localStorage.setItem(QKEY, JSON.stringify(q)); }catch(e){} }
+function flush(){
+  if(!SYNC_URL) return;
+  var q=getQ(); if(!q.length) return;
+  var p=q[0];
+  fetch(SYNC_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(p)}).then(function(){ var q2=getQ().filter(function(x){return x.id!==p.id;}); setQ(q2); if(q2.length) flush(); }).catch(function(){});
+}
+window.addEventListener("online",flush);
 var LAST = {};
 var STORE = {};
 var SKEY = "liftlog-last-v1";
@@ -243,7 +255,10 @@ function summary(){
 }
 $("finishBtn").onclick=function(){
   PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(r && r.done && r.w){ STORE[ex[0]]={w:r.w,reps:r.reps.slice(0,setsFor(ex))}; } });
-  saveLast(); $("sum").value=summary(); $("ok").textContent=""; $("sheet").className="sheet open"; };
+  saveLast();
+  var payload={id:String(Date.now()),token:SYNC_TOKEN,date:new Date().getFullYear()+"-"+("0"+(new Date().getMonth()+1)).slice(-2)+"-"+("0"+new Date().getDate()).slice(-2),gym:S.gym==="B"?"Building":"YMCA",workout:S.wo,week:S.week,exercises:[]};
+  PLAN[S.gym][S.wo].forEach(function(ex){ var r=S.data[ex[0]]; if(r && r.w && (r.done||r.reps.some(function(x){return x>0;}))) payload.exercises.push({name:ex[0],anchor:ex[5]?"Anchor":"",w:r.w,reps:r.reps.slice(0,setsFor(ex))}); });
+  if(SYNC_URL && payload.exercises.length){ var q=getQ(); q.push(payload); setQ(q); flush(); } $("sum").value=summary(); $("ok").textContent=""; $("sheet").className="sheet open"; };
 $("closeBtn").onclick=function(){ $("sheet").className="sheet"; };
 $("copyBtn").onclick=function(){
   var t=$("sum").value;
@@ -251,7 +266,7 @@ $("copyBtn").onclick=function(){
   try{ navigator.clipboard.writeText(t).then(function(){ $("ok").textContent="Copied. Paste it to Claude."; }, fallback); }catch(e){ fallback(); }
 };
 
-load(); loadLast();
+load(); loadLast(); flush();
 /* a new day starts a fresh session */
 function autoPick(){
   var n=new Date(), d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()), start=new Date(2026,11,2);
