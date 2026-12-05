@@ -113,7 +113,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 <div class="note" id="focus"></div>
 <div class="cards" id="cards"></div>
 <div class="finish"><button id="finishBtn">Finish workout</button></div>
-<div class="note" style="text-align:center;margin-top:12px">Lift Log version 11</div>
+<div class="note" style="text-align:center;margin-top:12px">Lift Log version 12</div>
 
 <div class="sheet" id="sheet"><div>
   <h2>Workout summary</h2>
@@ -153,18 +153,18 @@ function allSame(a){ for(var i=1;i<a.length;i++){ if(a[i]!==a[0]) return false; 
 function lastStr(l){ var n=l.reps.length; if(l.ws && !allSame(l.ws.slice(0,n))){ return l.reps.map(function(x,i){ return l.ws[i]+"\u00d7"+x; }).join(", "); } return l.w+" lb, "+l.reps.join("/"); }
 function maxW(a){ var m=0; a.forEach(function(x){ if(x>m) m=x; }); return m; }
 var WEEKS = [
- ["Dec 2–8",2,"Re-entry: light weights, 3 reps left in the tank"],
- ["Dec 9–15",3,"Same movements, add reps"],
- ["Dec 16–22",3,"Build"],
- ["Dec 23–29",3,"Build (holiday week, do what you can)"],
- ["Dec 30–Jan 5",3,"Build"],
- ["Jan 6–12",3,"Build. Weight check: about 153 lb"],
- ["Jan 13–19",2,"Easy week: same weights, fewer sets"],
- ["Jan 20–26",3,"Build from your new best weights"],
- ["Jan 27–Feb 2",3,"Build"],
- ["Feb 3–9",3,"Build"],
- ["Feb 10–16",3,"Build"],
- ["Feb 17–23",2,"Easy week, then review and plan Block 2"]
+ ["Dec 4\u201310",3,"Start light: add weight if sets feel easy, with about 3 reps left"],
+ ["Dec 11\u201317",3,"Same movements, add reps or weight"],
+ ["Dec 18\u201324",3,"Build"],
+ ["Dec 25\u201331",3,"Build (holiday week, do what you can)"],
+ ["Jan 1\u20137",3,"Build"],
+ ["Jan 8\u201314",3,"Build. Weight check: about 153 lb"],
+ ["Jan 15\u201321",2,"Easy week: same weights, fewer sets"],
+ ["Jan 22\u201328",3,"Build from your new best weights"],
+ ["Jan 29\u2013Feb 4",3,"Build"],
+ ["Feb 5\u201311",3,"Build"],
+ ["Feb 12\u201318",3,"Build"],
+ ["Feb 19\u201325",2,"Easy week, then review and plan Block 2"]
 ];
 /* name, sets, min reps, max reps, per-side flag, anchor */
 var PLAN = {
@@ -321,13 +321,12 @@ load(); loadLast(); loadHist(); flush();
 if(S.t0 && !S.t1 && Date.now()-S.t0>4*3600000){ S.t0=0; S.t1=0; }
 /* a new day starts a fresh session */
 function autoPick(){
-  var n=new Date(), d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()), start=new Date(2026,11,2);
+  var n=new Date(), d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()), start=new Date(2026,11,4);
   var diff=Math.round((d0-start)/86400000);
   var wk=Math.min(12,Math.max(1,Math.floor(Math.max(diff,0)/7)+1));
-  var wo;
-  if(diff<5){ wo=["Upper A","Lower A","Upper B","Upper B","Lower B"][Math.max(diff,0)]; }
-  else { var m={1:"Upper A",2:"Lower A",3:"Upper B",4:"Upper B",5:"Lower B",6:"Upper A",0:"Upper A"}; wo=m[d0.getDay()]; }
-  S.week=wk; S.wo=wo;
+  /* weekly pattern from the Friday start: Fri Upper A, Sat Lower A, Mon Upper B, Tue Lower B; rest days show the next one */
+  var m={5:"Upper A",6:"Lower A",0:"Upper B",1:"Upper B",2:"Lower B",3:"Upper A",4:"Upper A"};
+  S.week=wk; S.wo=m[d0.getDay()];
 }
 var td=new Date().toDateString();
 if(S.day!==td){ S.data={}; S.t0=0; S.t1=0; S.day=td; autoPick(); save(); }
