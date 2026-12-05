@@ -113,7 +113,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 <div class="note" id="focus"></div>
 <div class="cards" id="cards"></div>
 <div class="finish"><button id="finishBtn">Finish workout</button></div>
-<div class="note" style="text-align:center;margin-top:12px">Lift Log version 12</div>
+<div class="note" style="text-align:center;margin-top:12px">Lift Log version 13</div>
 
 <div class="sheet" id="sheet"><div>
   <h2>Workout summary</h2>
@@ -324,8 +324,10 @@ function autoPick(){
   var n=new Date(), d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()), start=new Date(2026,11,4);
   var diff=Math.round((d0-start)/86400000);
   var wk=Math.min(12,Math.max(1,Math.floor(Math.max(diff,0)/7)+1));
-  /* weekly pattern from the Friday start: Fri Upper A, Sat Lower A, Mon Upper B, Tue Lower B; rest days show the next one */
-  var m={5:"Upper A",6:"Lower A",0:"Upper B",1:"Upper B",2:"Lower B",3:"Upper A",4:"Upper A"};
+  /* Dec 4-9: Fri Upper A, Sat Lower A, Mon Upper B, Tue Lower B. From Dec 10: Mon Upper B, Tue Lower B, Thu Upper A, Fri Lower A; Wed and weekends off (rest days show the next workout) */
+  var m = d0 < new Date(2026,11,10)
+    ? {5:"Upper A",6:"Lower A",0:"Upper B",1:"Upper B",2:"Lower B",3:"Upper A",4:"Upper A"}
+    : {1:"Upper B",2:"Lower B",3:"Upper A",4:"Upper A",5:"Lower A",6:"Upper B",0:"Upper B"};
   S.week=wk; S.wo=m[d0.getDay()];
 }
 var td=new Date().toDateString();
