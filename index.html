@@ -76,6 +76,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .set button{width:100%;height:46px;font-size:24px;font-weight:800;color:var(--accent);border-radius:12px}
 .set button:active,.weight .step:active{background:var(--accent-soft)}
 .sw{display:flex;align-items:center;gap:2px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.set.ok{background:var(--accent-soft)}
+.set .sd{background:var(--card);border:1px solid var(--line);font-size:15px;height:42px;margin-top:6px}
+.set.ok .sd{background:var(--done);border-color:var(--done);color:#fff}
 .set .sw button{width:30px;height:38px;font-size:12px;border-radius:10px}
 .set .sw input{width:100%;min-width:0;font:800 16px var(--font);color:var(--accent);text-align:center;background:transparent;border:0;padding:0;-moz-appearance:textfield}
 .set input{width:100%;text-align:center;font:800 30px var(--font);color:var(--ink);background:transparent;border:0;padding:2px 0;-moz-appearance:textfield}
@@ -114,7 +117,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 <div class="note" id="focus"></div>
 <div class="cards" id="cards"></div>
 <div class="finish"><button id="finishBtn">Finish workout</button></div>
-<div class="note" style="text-align:center;margin-top:12px">Lift Log version 15</div>
+<div class="note" style="text-align:center;margin-top:12px">Lift Log version 16</div>
 
 <div class="sheet" id="sheet"><div>
   <h2>Workout summary</h2>
@@ -280,10 +283,11 @@ function render(){
     c.querySelectorAll(".step").forEach(function(b){
       b.onclick=function(){ setAll(Math.max(0,Math.round(((r.w||0)+parseFloat(b.dataset.d))*10)/10)); };
     });
+    if(!r.sd) r.sd=[r.done,r.done,r.done];
     var sets=c.querySelector(".sets");
     for(var i=0;i<n;i++){ (function(i){
       var d=document.createElement("div"); d.className="set";
-      d.innerHTML='<label>SET '+(i+1)+'</label><button aria-label="More reps">+</button><input inputmode="numeric" type="number"><button aria-label="Fewer reps">−</button><div class="sw"><button aria-label="Lighter">−5</button><input inputmode="decimal" type="number" step="any" aria-label="Weight for this set"><button aria-label="Heavier">+5</button></div>';
+      d.innerHTML='<label>SET '+(i+1)+'</label><button aria-label="More reps">+</button><input inputmode="numeric" type="number"><button aria-label="Fewer reps">−</button><div class="sw"><button aria-label="Lighter">−5</button><input inputmode="decimal" type="number" step="any" aria-label="Weight for this set"><button aria-label="Heavier">+5</button></div><button class="sd" aria-label="Complete set">Done</button>';
       var bs=d.querySelectorAll(".set > button"), inp=d.querySelector(".set > input"), wb=d.querySelectorAll(".sw button"), wsi=d.querySelector(".sw input");
       wsi.value=r.ws[i]||""; wInputs.push(wsi);
       function upd(v){ touch(); r.ws[i]=v; r.w=maxW(r.ws.slice(0,n)); wsi.value=v||""; wi.value=r.w||""; save(); }
@@ -292,11 +296,21 @@ function render(){
       wb[1].onclick=function(){ upd((r.ws[i]||0)+5); };
       inp.value=r.reps[i];
       inp.oninput=function(){ r.reps[i]=parseInt(inp.value,10)||0; save(); };
-      bs[0].onclick=function(){ r.reps[i]=(r.reps[i]||0)+1; inp.value=r.reps[i]; save(); restReset(ex); };
-      bs[1].onclick=function(){ r.reps[i]=Math.max(0,(r.reps[i]||0)-1); inp.value=r.reps[i]; save(); restReset(ex); };
+      bs[0].onclick=function(){ r.reps[i]=(r.reps[i]||0)+1; inp.value=r.reps[i]; save(); };
+      bs[1].onclick=function(){ r.reps[i]=Math.max(0,(r.reps[i]||0)-1); inp.value=r.reps[i]; save(); };
+      var sd=d.querySelector(".sd");
+      function paint(){ d.classList.toggle("ok",!!r.sd[i]); sd.textContent=r.sd[i]?"\u2713 Done":"Done"; }
+      paint();
+      sd.onclick=function(){
+        r.sd[i]=!r.sd[i]; paint();
+        if(r.sd[i]) restReset(ex);
+        var all=true; for(var k=0;k<n;k++){ if(!r.sd[k]) all=false; }
+        var was=r.done; r.done=all; save();
+        if(was!==all) render();
+      };
       sets.appendChild(d);
     })(i); }
-    c.querySelector(".chk").onclick=function(){ r.done=!r.done; save(); if(r.done) restReset(ex); render(); };
+    c.querySelector(".chk").onclick=function(){ r.done=!r.done; for(var k=0;k<3;k++) r.sd[k]=r.done; save(); if(r.done) restReset(ex); render(); };
     box.appendChild(c);
   });
   $("progBar").style.width=(list.length?Math.round(doneN/list.length*100):0)+"%";
