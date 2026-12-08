@@ -62,6 +62,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .name{font-weight:800;font-size:18px;line-height:1.2}
 .tag{display:inline-block;font-size:11px;font-weight:800;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:20px;margin-left:6px;vertical-align:2px}
 .meta{color:var(--muted);font-size:13px;font-weight:700;margin-top:4px}
+.sug{color:var(--accent);font-size:13px;font-weight:800;margin-top:3px}
 .chk{flex:none;width:44px;height:44px;border-radius:50%;border:2.5px solid var(--line);display:grid;place-items:center;font-size:22px;font-weight:800;color:transparent}
 .card.done .chk{background:var(--done);border-color:var(--done);color:#fff}
 .weight{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:10px 0 8px;background:var(--bg);border-radius:16px;padding:4px}
@@ -113,7 +114,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 <div class="note" id="focus"></div>
 <div class="cards" id="cards"></div>
 <div class="finish"><button id="finishBtn">Finish workout</button></div>
-<div class="note" style="text-align:center;margin-top:12px">Lift Log version 14</div>
+<div class="note" style="text-align:center;margin-top:12px">Lift Log version 15</div>
 
 <div class="sheet" id="sheet"><div>
   <h2>Workout summary</h2>
@@ -152,6 +153,24 @@ function getLast(n){ return STORE[n] || LAST[n]; }
 function allSame(a){ for(var i=1;i<a.length;i++){ if(a[i]!==a[0]) return false; } return true; }
 function lastStr(l){ var n=l.reps.length; if(l.ws && !allSame(l.ws.slice(0,n))){ return l.reps.map(function(x,i){ return l.ws[i]+"\u00d7"+x; }).join(", "); } return l.w+" lb, "+l.reps.join("/"); }
 function maxW(a){ var m=0; a.forEach(function(x){ if(x>m) m=x; }); return m; }
+function incFor(n){ return /curl|lateral|pushdown|extension|calf|face pull|raise|fly|kickback/i.test(n)?2.5:5; }
+function fmtW(x){ return (Math.round(x*10)/10)+" lb"; }
+function suggest(ex,last){
+  if(!last) return "";
+  var n=last.reps.length, ws=[], i;
+  for(i=0;i<n;i++) ws.push((last.ws&&last.ws[i])||last.w||0);
+  var top=maxW(ws); if(!top) return "";
+  var lo=ex[2], hi=ex[3], inc=incFor(ex[0]), rs=[];
+  for(i=0;i<n;i++){ if(ws[i]===top) rs.push(last.reps[i]); }
+  if(WEEKS[Math.min(11,Math.max(0,(S.week||1)-1))][1]<3) return "Easy week: stay at "+fmtW(top)+", fewer sets";
+  var allTop=rs.every(function(x){ return x>=hi; });
+  var anyLow=rs.some(function(x){ return x<lo; });
+  var mixed=rs.length<n;
+  if(allTop && !mixed) return "\u25B2 Go up to "+fmtW(top+inc)+" (you hit "+hi+" on every set)";
+  if(allTop && mixed) return "\u25B2 Try "+fmtW(top)+" on every set";
+  if(anyLow && rs.every(function(x){ return x<lo; })) return "\u25BC Drop to "+fmtW(Math.max(0,top-inc))+" (reps fell under "+lo+")";
+  return "= Stay at "+fmtW(top)+", get every set to "+hi;
+}
 var WEEKS = [
  ["Dec 4\u201310",3,"Start light: add weight if sets feel easy, with about 3 reps left"],
  ["Dec 11\u201317",3,"Same movements, add reps or weight"],
@@ -247,11 +266,12 @@ function render(){
     if(r.done) doneN++;
     var c=document.createElement("div"); c.className="card"+(r.done?" done":"");
     var target=n+" × "+(ex[2]===ex[3]?ex[2]:ex[2]+"–"+ex[3])+(ex[4]?" each side":"");
-    c.innerHTML='<div class="head"><div><div class="name"></div><div class="meta"></div></div><button class="chk" aria-label="Mark done">✓</button></div>'+
+    c.innerHTML='<div class="head"><div><div class="name"></div><div class="meta"></div><div class="sug"></div></div><button class="chk" aria-label="Mark done">✓</button></div>'+
       '<div class="weight"><button class="step" data-d="-5">−5</button><button class="step" data-d="-2.5">−2.5</button><div class="val"><input inputmode="decimal" type="number" step="any" data-w="1"></div><button class="step" data-d="2.5">+2.5</button><button class="step" data-d="5">+5</button></div>'+
       '<div class="sets" style="--n:'+n+'"></div>';
     c.querySelector(".name").innerHTML=ex[0]+(ex[5]?'<span class="tag">ANCHOR</span>':"");
     c.querySelector(".meta").textContent="Target "+target+(last?"  ·  Last "+lastStr(last):"  ·  First time")+"  ·  Rest "+restLabel(restFor(ex));
+    var sg=suggest(ex,last), sgEl=c.querySelector(".sug"); if(sg) sgEl.textContent=sg; else sgEl.style.display="none";
     var wi=c.querySelector("input[data-w]"); wi.value=r.w||"";
     wi.placeholder="0";
     var wInputs=[];
